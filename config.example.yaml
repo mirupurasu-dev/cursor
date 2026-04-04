@@ -5,7 +5,11 @@ data_dir: ./data
 # Optional: require approval for all new post jobs from dashboard quick-add
 require_post_approval: false
 
-# Growth phase (F-44): when true, dashboard shows ON; growth cooldown still applies
+# Extra {{variable}} substitutions for growth templates and queued posts (merged with built-ins date, datetime, date_ja)
+# template_variables:
+#   campaign: "spring2026"
+
+# Growth phase (F-44): when true, dashboard shows ON; growth_enqueue still needs --force if false
 growth_phase: true
 
 dashboard:
@@ -30,16 +34,32 @@ timeline_scan:
   # Heuristic selectors; override when X changes UI
   article_selector: 'article[data-testid="tweet"]'
   metric_fallback_max: 0
+  score:
+    w_like: 1.0
+    w_repost: 2.0
+    w_reply: 0.5
+    # min_likes: 10
+    # min_reposts: 2
+    # keyword_contains: "#相互フォロー"
 
 rate:
   min_interval_seconds: 90
   max_posts_per_day: 50
   jitter_seconds: 45
+  # Optional local-time window (e.g. JST). Omit = 24h.
+  # post_window_start_hour: 8
+  # post_window_end_hour: 23
+  post_window_tz_offset_hours: 9
+
+post:
+  max_retries: 2
+  retry_delay_seconds: 45
 
 growth:
   min_interval_minutes: 240
   max_per_day: 6
   rotation: sequential  # sequential | random
+  similarity_recent_jobs: 8
   templates:
     - id: ff-1
       enabled: true
@@ -51,3 +71,5 @@ growth:
 playwright:
   headless: false
   timeout_ms: 45000
+  compose_css: '[data-testid="tweetTextarea_0"]'
+  post_button_css: '[data-testid="tweetButton"]'

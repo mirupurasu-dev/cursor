@@ -17,6 +17,7 @@ from x_autoposter.scheduler import (
     run_next_due,
 )
 from x_autoposter.store import Store
+from x_autoposter.template_render import render_post_body_for_config
 from x_autoposter.worker_state import set_worker
 
 app = typer.Typer(no_args_is_help=True, help="X autoposter (Playwright, local dashboard)")
@@ -33,6 +34,17 @@ def _load() -> tuple:
     store = Store(data)
     store.init_db()
     return cfg, store
+
+
+def _set_growth_phase(on: bool) -> None:
+    p = _cfg_path()
+    import yaml
+
+    with p.open(encoding="utf-8") as f:
+        raw = yaml.safe_load(f) or {}
+    raw["growth_phase"] = on
+    with p.open("w", encoding="utf-8") as f:
+        yaml.safe_dump(raw, f, allow_unicode=True, sort_keys=False)
 
 
 @app.command()
@@ -90,6 +102,18 @@ def schedule(
         "--at",
         help="ISO datetime (local with offset or UTC Z). Omit for ASAP.",
     ),
+    media: Optional[str] = typer.Option(
+        None,
+        "--media",
+        "-m",
+        help="Comma-separated image/video paths",
+    ),
+    quote: Optional[str] = typer.Option(
+        None,
+        "--quote",
+        help="Tweet URL to open for Quote flow (optional)",
+    ),
+    priority: int = typer.Option(0, "--priority", "-p"),
     require_approval: bool = typer.Option(False, "--require-approval"),
 ) -> None:
     """Add a post job to the queue."""
@@ -101,12 +125,16 @@ def schedule(
         if sched.tzinfo is None:
             sched = sched.replace(tzinfo=timezone.utc)
     approved = not (require_approval or cfg.require_post_approval)
+    paths = [x.strip() for x in media.split(",") if x.strip()] if media else None
     job = store.add_post_job(
         acct.id,
         text,
+        media_paths=paths,
         scheduled_at=sched,
         approved=approved,
         state="awaiting_approval" if not approved else "pending",
+        priority=priority,
+        quoted_tweet_url=quote,
     )
     typer.echo(f"queued job {job.id} approved={approved}")
 
@@ -114,11 +142,57 @@ def schedule(
 @app.command()
 def growth_enqueue(
     account: Optional[str] = typer.Option(None, "--account", "-a"),
+    force: bool = typer.Option(
+        False,
+        "--force",
+        help="Enqueue even when growth_phase is false in config",
+    ),
 ) -> None:
     """Enqueue one growth template if limits allow."""
     cfg, store = _load()
+    if not cfg.growth_phase and not force:
+        typer.echo("growth_phase is false; use --force or growth-phase --on")
+        raise typer.Exit(1)
     msg = enqueue_growth_if_allowed(cfg, store, account)
     typer.echo(msg)
+
+
+@app.command("growth-phase")
+def growth_phase_cmd(
+    on: Optional[bool] = typer.Option(None, "--on"),
+    off: Optional[bool] = typer.Option(None, "--off"),
+) -> None:
+    """Toggle growth_phase flag in config.yaml."""
+    if on and off:
+        typer.echo("use either --on or --off", err=True)
+        raise typer.Exit(1)
+    if on:
+        _set_growth_phase(True)
+        typer.echo("growth_phase = true")
+    elif off:
+        _set_growth_phase(False)
+        typer.echo("growth_phase = false")
+    else:
+        cfg, _ = _load()
+        typer.echo(f"growth_phase = {cfg.growth_phase}")
+
+
+@app.command("approve-draft")
+def approve_draft_cmd(
+    draft_id: str = typer.Argument(...),
+    account: Optional[str] = typer.Option(None, "--account", "-a"),
+) -> None:
+    """Approve a draft and enqueue as pending post job."""
+    cfg, store = _load()
+    d = store.get_draft(draft_id)
+    if not d:
+        typer.echo("draft not found", err=True)
+        raise typer.Exit(1)
+    acct = cfg.get_account(account)
+    store.update_draft(draft_id, state="approved")
+    body = render_post_body_for_config(cfg, d.body)
+    job = store.add_post_job(acct.id, body, approved=True, state="pending")
+    typer.echo(f"approved -> job {job.id}")
 
 
 @app.command("timeline-scan")

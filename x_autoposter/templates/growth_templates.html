@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}成長テンプレ — X Autoposter{% endblock %}
+{% block body %}
+<h1>成長テンプレ（FF 等）</h1>
+<p class="muted">config.yaml の <code>enabled</code> が false のものはここでは切り替えできません。ここでの無効化はダッシュボード用オーバーライドです（CLI の <code>growth-enqueue</code> にも反映）。</p>
+{% for row in rows %}
+<div class="card">
+  <p><strong>{{ row.tpl.id }}</strong>
+    {% if row.tpl.enabled %}<span class="ok">config 有効</span>{% else %}<span class="muted">config 無効</span>{% endif %}
+    {% if row.dashboard_disabled %}<span class="fail">ダッシュボードで無効</span>{% endif %}
+  </p>
+  <p style="white-space:pre-wrap;">{{ row.tpl.text }}</p>
+  {% if row.tpl.enabled %}
+  <form method="post" action="/api/growth-template/toggle?token={{ token }}">
+    <input type="hidden" name="template_id" value="{{ row.tpl.id }}">
+    <input type="hidden" name="disabled" value="{{ '0' if row.dashboard_disabled else '1' }}">
+    <button type="submit" class="btn">{% if row.dashboard_disabled %}ダッシュボードで有効に戻す{% else %}ダッシュボードで無効{% endif %}</button>
+  </form>
+  {% endif %}
+</div>
+{% endfor %}
+{% endblock %}

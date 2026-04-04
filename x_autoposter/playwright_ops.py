@@ -48,6 +48,33 @@ def open_login(cfg: AppConfig, account_id: str | None = None) -> None:
             ctx.close()
 
 
+def _find_compose(page: Page, cfg: AppConfig) -> Any:
+    compose = page.get_by_role("textbox", name=re.compile("Post|ポスト|いま|What| happening", re.I))
+    if compose.count():
+        return compose.first
+    if cfg.playwright.compose_css:
+        loc = page.locator(cfg.playwright.compose_css).first
+        if loc.count():
+            return loc
+    loc = page.locator('[data-testid="tweetTextarea_0"]').first
+    if loc.count():
+        return loc
+    return page.locator('[data-testid="tweetTextarea_0"]').first
+
+
+def _click_post_button(page: Page, cfg: AppConfig) -> None:
+    btn = page.get_by_role("button", name=re.compile("^Post$|^ポスト$", re.I))
+    if btn.count():
+        btn.first.click(timeout=15000)
+        return
+    if cfg.playwright.post_button_css:
+        pb = page.locator(cfg.playwright.post_button_css).first
+        if pb.count():
+            pb.click(timeout=15000)
+            return
+    page.locator('[data-testid="tweetButton"]').first.click(timeout=15000)
+
+
 def post_text(
     cfg: AppConfig,
     store: Store,
@@ -56,21 +83,43 @@ def post_text(
     account_id: str | None = None,
     dry_run: bool = False,
     media_paths: list[str] | None = None,
+    quoted_tweet_url: str | None = None,
 ) -> str:
     acct = cfg.get_account(account_id)
     if dry_run:
-        store.log("INFO", f"[dry-run] would post ({len(body)} chars)", account_id=acct.id)
+        store.log(
+            "INFO",
+            f"[dry-run] would post ({len(body)} chars) quote={bool(quoted_tweet_url)}",
+            account_id=acct.id,
+        )
         return "dry-run: skipped"
 
     with sync_playwright() as p:
         ctx, _ = launch_context(p, cfg, acct.id)
         try:
             page = ctx.pages[0] if ctx.pages else ctx.new_page()
-            page.goto("https://x.com/home", wait_until="domcontentloaded")
-            time.sleep(1 + random.random())
-            compose = page.get_by_role("textbox", name=re.compile("Post|ポスト|いま|What", re.I))
-            if not compose.count():
-                compose = page.locator('[data-testid="tweetTextarea_0"]').first
+
+            if quoted_tweet_url:
+                page.goto(quoted_tweet_url, wait_until="domcontentloaded")
+                time.sleep(1 + random.random())
+                rt = page.locator('[data-testid="retweet"]').first
+                if not rt.count():
+                    rt = page.locator('[data-testid="unretweet"]').first
+                rt.click(timeout=15000)
+                time.sleep(0.5)
+                quote_item = page.get_by_role("menuitem", name=re.compile("引用|Quote", re.I))
+                if not quote_item.count():
+                    quote_item = page.locator("span").filter(has_text=re.compile("^引用$|^Quote$", re.I)).first
+                quote_item.click(timeout=10000)
+                time.sleep(1)
+            else:
+                page.goto("https://x.com/compose/post", wait_until="domcontentloaded")
+                time.sleep(1 + random.random())
+                if "compose" not in (page.url or ""):
+                    page.goto("https://x.com/home", wait_until="domcontentloaded")
+                    time.sleep(1)
+
+            compose = _find_compose(page, cfg)
             compose.click(timeout=15000)
             compose.fill(body, timeout=15000)
             if media_paths:
@@ -78,10 +127,14 @@ def post_text(
                 mp = [str(Path(x).expanduser().resolve()) for x in media_paths]
                 file_input.first.set_input_files(mp)
                 time.sleep(2)
-            btn = page.get_by_role("button", name=re.compile("^Post$|^ポスト$", re.I))
-            btn.click(timeout=15000)
+            _click_post_button(page, cfg)
             time.sleep(3)
-            store.log("INFO", "Posted via composer", account_id=acct.id, context={"chars": len(body)})
+            store.log(
+                "INFO",
+                "Posted via composer",
+                account_id=acct.id,
+                context={"chars": len(body), "quote": bool(quoted_tweet_url)},
+            )
             return "ok"
         except Exception as e:
             store.log("ERROR", str(e), account_id=acct.id)
@@ -111,6 +164,9 @@ def _extract_from_article(
     feed_kind: str,
     *,
     exclude_promoted: bool,
+    w_like: float,
+    w_repost: float,
+    w_reply: float,
 ) -> EngagementCandidate | None:
     try:
         html = article.inner_html(timeout=2000)
@@ -151,10 +207,9 @@ def _extract_from_article(
 
         dedupe = permalink or hashlib.sha256(f"{handle}:{body}".encode()).hexdigest()[:24]
 
-        w_like, w_rp = 1.0, 2.0
         score = None
-        if likes is not None or reposts is not None:
-            score = w_like * (likes or 0) + w_rp * (reposts or 0)
+        if likes is not None or reposts is not None or replies is not None:
+            score = w_like * (likes or 0) + w_repost * (reposts or 0) + w_reply * (replies or 0)
 
         return EngagementCandidate(
             id=str(uuid.uuid4()),
@@ -175,6 +230,37 @@ def _extract_from_article(
         return None
 
 
+def _refine_metrics_from_page(page: Page, article_selector: str) -> tuple[int | None, int | None, int | None]:
+    art = page.locator(article_selector).first
+    if not art.count():
+        return None, None, None
+
+    def m(testid: str) -> int | None:
+        btn = art.locator(f'[data-testid="{testid}"]').first
+        if not btn.count():
+            return None
+        label = btn.get_attribute("aria-label") or ""
+        nums = re.findall(r"[\d,.]+[KkMm万]?|[\d,]+", label.replace(",", ""))
+        for x in reversed(nums):
+            v = parse_count(x)
+            if v is not None:
+                return v
+        return None
+
+    return m("like"), m("retweet") or m("unretweet"), m("reply")
+
+
+def _passes_engagement_filter(c: EngagementCandidate, scfg: Any) -> bool:
+    if scfg.keyword_contains:
+        if scfg.keyword_contains.lower() not in c.body_preview.lower():
+            return False
+    if scfg.min_likes is not None and (c.likes or 0) < scfg.min_likes:
+        return False
+    if scfg.min_reposts is not None and (c.reposts or 0) < scfg.min_reposts:
+        return False
+    return True
+
+
 def scan_timeline(
     cfg: AppConfig,
     store: Store,
@@ -183,6 +269,7 @@ def scan_timeline(
     progress_callback: Any | None = None,
 ) -> dict[str, int]:
     tcfg = cfg.timeline_scan
+    scfg = tcfg.score
     acct = cfg.get_account(account_id)
     feed_kind = "home" if "home" in tcfg.feed_url else "custom"
     collected: list[EngagementCandidate] = []
@@ -203,13 +290,20 @@ def scan_timeline(
                     if len(collected) >= tcfg.max_items:
                         break
                     cand = _extract_from_article(
-                        page, art, depth, feed_kind, exclude_promoted=tcfg.exclude_promoted
+                        page,
+                        art,
+                        depth,
+                        feed_kind,
+                        exclude_promoted=tcfg.exclude_promoted,
+                        w_like=scfg.w_like,
+                        w_repost=scfg.w_repost,
+                        w_reply=scfg.w_reply,
                     )
                     if not cand:
                         continue
-                    if tcfg.exclude_promoted is False:
-                        pass
                     if cand.dedupe_key in seen:
+                        continue
+                    if not _passes_engagement_filter(cand, scfg):
                         continue
                     seen.add(cand.dedupe_key)
                     collected.append(cand)
@@ -220,12 +314,39 @@ def scan_timeline(
                 if progress_callback:
                     progress_callback(depth + 1, len(collected))
 
+            fb_used = 0
+            if tcfg.metric_fallback_max > 0:
+                for c in list(collected):
+                    if fb_used >= tcfg.metric_fallback_max:
+                        break
+                    if c.permalink and c.likes is None and c.reposts is None:
+                        try:
+                            np = ctx.new_page()
+                            np.goto(c.permalink, wait_until="domcontentloaded")
+                            time.sleep(1.2)
+                            lk, rp, rp2 = _refine_metrics_from_page(np, tcfg.article_selector)
+                            np.close()
+                            c.likes = lk
+                            c.reposts = rp
+                            c.replies = rp2 or c.replies
+                            if lk is not None or rp is not None or rp2 is not None:
+                                c.score = (
+                                    scfg.w_like * (c.likes or 0)
+                                    + scfg.w_repost * (c.reposts or 0)
+                                    + scfg.w_reply * (c.replies or 0)
+                                )
+                            fb_used += 1
+                            if not _passes_engagement_filter(c, scfg):
+                                collected.remove(c)
+                        except Exception:
+                            pass
+
             inserted = store.upsert_candidates(collected)
             store.log(
                 "INFO",
-                f"timeline scan: scrolls={tcfg.max_scrolls}, unique={len(collected)}, new_rows={inserted}",
+                f"timeline scan: scrolls={tcfg.max_scrolls}, unique={len(collected)}, new_rows={inserted}, metric_fb={fb_used}",
                 account_id=acct.id,
             )
-            return {"collected": len(collected), "inserted": inserted}
+            return {"collected": len(collected), "inserted": inserted, "metric_fallback": fb_used}
         finally:
             ctx.close()

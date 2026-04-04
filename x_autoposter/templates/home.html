@@ -64,6 +64,7 @@ async function postAction(url) {
     <button type="button" class="btn" onclick="postAction('/api/dry-run')">ドライラン</button>
     <button type="button" class="btn" onclick="postAction('/api/timeline-scan')">タイムライン走査</button>
     <button type="button" class="btn" onclick="postAction('/api/growth-enqueue')">成長テンプレをキューへ</button>
+    <button type="button" class="btn" onclick="postAction('/api/growth-enqueue?force=1')">成長テンプレ（phase無視）</button>
   </p>
   <p class="muted">「今すぐ投稿」は確認なしで実行します。レート制限は scheduler が適用します。</p>
 </div>

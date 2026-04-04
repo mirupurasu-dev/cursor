@@ -14,6 +14,17 @@ class DashboardConfig(BaseModel):
     secret_token: str | None = None
 
 
+class EngagementScoreConfig(BaseModel):
+    """Synthetic score: w_like * likes + w_repost * reposts + w_reply * replies."""
+
+    w_like: float = 1.0
+    w_repost: float = 2.0
+    w_reply: float = 0.5
+    min_likes: int | None = None
+    min_reposts: int | None = None
+    keyword_contains: str | None = None
+
+
 class TimelineScanConfig(BaseModel):
     feed_url: str = "https://x.com/home"
     max_scrolls: int = 25
@@ -23,12 +34,22 @@ class TimelineScanConfig(BaseModel):
     exclude_promoted: bool = True
     article_selector: str = 'article[data-testid="tweet"]'
     metric_fallback_max: int = 0
+    score: EngagementScoreConfig = Field(default_factory=EngagementScoreConfig)
 
 
 class RateConfig(BaseModel):
     min_interval_seconds: int = 90
     max_posts_per_day: int = 50
     jitter_seconds: int = 45
+    # Optional posting window in account local time (e.g. JST). None = no restriction.
+    post_window_start_hour: int | None = None
+    post_window_end_hour: int | None = None
+    post_window_tz_offset_hours: int = 9
+
+
+class PostConfig(BaseModel):
+    max_retries: int = 2
+    retry_delay_seconds: int = 45
 
 
 class GrowthTemplate(BaseModel):
@@ -41,6 +62,7 @@ class GrowthConfig(BaseModel):
     min_interval_minutes: int = 240
     max_per_day: int = 6
     rotation: Literal["sequential", "random"] = "sequential"
+    similarity_recent_jobs: int = 8
     templates: list[GrowthTemplate] = Field(default_factory=list)
 
 
@@ -53,16 +75,22 @@ class AccountConfig(BaseModel):
 class PlaywrightConfig(BaseModel):
     headless: bool = False
     timeout_ms: int = 45000
+    # Optional CSS for composer when role-based lookup fails
+    compose_css: str | None = '[data-testid="tweetTextarea_0"]'
+    post_button_css: str | None = '[data-testid="tweetButton"]'
 
 
 class AppConfig(BaseModel):
     data_dir: str = "./data"
     require_post_approval: bool = False
     growth_phase: bool = True
+    # Variables for {{date}}, {{datetime}} in growth templates and scheduled posts
+    template_variables: dict[str, str] = Field(default_factory=dict)
     dashboard: DashboardConfig = Field(default_factory=DashboardConfig)
     accounts: list[AccountConfig] = Field(default_factory=list)
     timeline_scan: TimelineScanConfig = Field(default_factory=TimelineScanConfig)
     rate: RateConfig = Field(default_factory=RateConfig)
+    post: PostConfig = Field(default_factory=PostConfig)
     growth: GrowthConfig = Field(default_factory=GrowthConfig)
     playwright: PlaywrightConfig = Field(default_factory=PlaywrightConfig)
 

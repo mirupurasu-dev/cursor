@@ -50,6 +50,8 @@ class PostJob:
     created_at: datetime
     updated_at: datetime
     priority: int = 0
+    attempt_count: int = 0
+    quoted_tweet_url: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -66,6 +68,8 @@ class PostJob:
             "created_at": _iso(self.created_at),
             "updated_at": _iso(self.updated_at),
             "priority": self.priority,
+            "attempt_count": self.attempt_count,
+            "quoted_tweet_url": self.quoted_tweet_url,
         }
 
 
@@ -206,7 +210,9 @@ class Store:
                       result_message TEXT,
                       created_at TEXT NOT NULL,
                       updated_at TEXT NOT NULL,
-                      priority INTEGER NOT NULL DEFAULT 0
+                      priority INTEGER NOT NULL DEFAULT 0,
+                      attempt_count INTEGER NOT NULL DEFAULT 0,
+                      quoted_tweet_url TEXT
                     );
                     CREATE INDEX IF NOT EXISTS idx_jobs_state_sched
                       ON post_jobs(state, scheduled_at, priority);
@@ -253,6 +259,17 @@ class Store:
                     );
                     """
                 )
+                self._migrate_post_jobs_columns(conn)
+
+    def _migrate_post_jobs_columns(self, conn: sqlite3.Connection) -> None:
+        rows = conn.execute("PRAGMA table_info(post_jobs)").fetchall()
+        names = {r[1] for r in rows}
+        if "attempt_count" not in names:
+            conn.execute(
+                "ALTER TABLE post_jobs ADD COLUMN attempt_count INTEGER NOT NULL DEFAULT 0"
+            )
+        if "quoted_tweet_url" not in names:
+            conn.execute("ALTER TABLE post_jobs ADD COLUMN quoted_tweet_url TEXT")
 
     def get_meta(self, key: str) -> str | None:
         with self.lock():
@@ -267,6 +284,13 @@ class Store:
                     "INSERT INTO meta(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v",
                     (key, value),
                 )
+
+    def is_growth_template_disabled_override(self, template_id: str) -> bool:
+        v = self.get_meta(f"growth_tpl_disabled:{template_id}")
+        return v == "1"
+
+    def set_growth_template_disabled(self, template_id: str, disabled: bool) -> None:
+        self.set_meta(f"growth_tpl_disabled:{template_id}", "1" if disabled else "0")
 
     def log(
         self,
@@ -330,6 +354,7 @@ class Store:
         approved: bool = True,
         state: str | None = None,
         priority: int = 0,
+        quoted_tweet_url: str | None = None,
     ) -> PostJob:
         jid = str(uuid.uuid4())
         now = _utc_now()
@@ -340,8 +365,9 @@ class Store:
                     """
                     INSERT INTO post_jobs(
                       id, account_id, body, media_paths, scheduled_at, state, dry_run,
-                      approved, approved_at, result_message, created_at, updated_at, priority
-                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+                      approved, approved_at, result_message, created_at, updated_at, priority,
+                      attempt_count, quoted_tweet_url
+                    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
                     """,
                     (
                         jid,
@@ -357,6 +383,8 @@ class Store:
                         _iso(now),
                         _iso(now),
                         priority,
+                        0,
+                        quoted_tweet_url,
                     ),
                 )
         return self.get_post_job(jid)  # type: ignore[return-value]
@@ -368,6 +396,7 @@ class Store:
                 return self._row_job(row) if row else None
 
     def _row_job(self, r: sqlite3.Row) -> PostJob:
+        keys = r.keys()
         return PostJob(
             id=r["id"],
             account_id=r["account_id"],
@@ -382,7 +411,23 @@ class Store:
             created_at=_parse_iso(r["created_at"]) or _utc_now(),
             updated_at=_parse_iso(r["updated_at"]) or _utc_now(),
             priority=r["priority"],
+            attempt_count=r["attempt_count"] if "attempt_count" in keys else 0,
+            quoted_tweet_url=r["quoted_tweet_url"] if "quoted_tweet_url" in keys else None,
         )
+
+    def list_recent_bodies(self, account_id: str, limit: int = 20) -> list[str]:
+        with self.lock():
+            with self._conn() as conn:
+                rows = conn.execute(
+                    """
+                    SELECT body FROM post_jobs
+                    WHERE account_id = ? AND state IN ('done','pending','running','awaiting_approval')
+                    ORDER BY updated_at DESC
+                    LIMIT ?
+                    """,
+                    (account_id, limit),
+                ).fetchall()
+        return [r["body"] for r in rows]
 
     def list_post_jobs(
         self,
@@ -416,6 +461,8 @@ class Store:
         body: str | None = None,
         approved: bool | None = None,
         priority: int | None = None,
+        attempt_count: int | None = None,
+        quoted_tweet_url: str | None = None,
     ) -> None:
         fields: list[str] = []
         vals: list[Any] = []
@@ -440,6 +487,12 @@ class Store:
         if priority is not None:
             fields.append("priority = ?")
             vals.append(priority)
+        if attempt_count is not None:
+            fields.append("attempt_count = ?")
+            vals.append(attempt_count)
+        if quoted_tweet_url is not None:
+            fields.append("quoted_tweet_url = ?")
+            vals.append(quoted_tweet_url)
         if not fields:
             return
         fields.append("updated_at = ?")

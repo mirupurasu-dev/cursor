@@ -5,7 +5,15 @@
 <div class="card">
   <h2>手動追加</h2>
   <form method="post" action="/api/queue/add?token={{ token }}">
-    <p><textarea name="body" placeholder="本文" required></textarea></p>
+    <p><textarea name="body" placeholder="本文（config の template_variables / date 等）" required></textarea></p>
+    <p><label class="muted">アカウント ID（空なら既定）</label><br>
+    <input name="account_id" placeholder="default"></p>
+    <p><label class="muted">メディアパス（カンマ区切り）</label><br>
+    <input name="media_paths" placeholder="/path/a.jpg,/path/b.png"></p>
+    <p><label class="muted">引用元ツイート URL（任意）</label><br>
+    <input name="quote_url" placeholder="https://x.com/.../status/..."></p>
+    <p><label class="muted">優先度（大きいほど先）</label><br>
+    <input name="priority" type="number" value="0"></p>
     <p><label class="muted">予約日時（ISO、空なら早い順）</label><br>
     <input name="scheduled_at" placeholder="例: 2026-03-28T15:00:00+09:00"></p>
     <button type="submit" class="btn btn-primary">キューへ追加</button>

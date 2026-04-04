@@ -40,8 +40,20 @@ python3 -m x_autoposter.cli dashboard
 # 投稿をキューへ（早い順で実行）
 x-autoposter schedule "本文テスト" --account default
 
+# メディア・引用（Quote）付き（引用はツイートURLを開いて引用メニューを試行）
+x-autoposter schedule "コメント" --media /path/a.jpg --quote "https://x.com/user/status/123"
+
 # 成長テンプレを1件キューへ（クールダウン・1日上限あり）
 x-autoposter growth-enqueue
+# growth_phase: false のとき
+x-autoposter growth-enqueue --force
+
+# config.yaml の growth_phase を切替
+x-autoposter growth-phase --on
+x-autoposter growth-phase --off
+
+# 下書きを承認してキューへ
+x-autoposter approve-draft <draft-uuid>
 
 # 次の1件を投稿
 x-autoposter run-once
@@ -58,6 +70,13 @@ x-autoposter timeline-scan
 ```bash
 python3 -m pytest tests/ -q
 ```
+
+## 設定のポイント
+
+- `rate.post_window_*` … 指定したローカル時間帯外は `run-once` / daemon がスキップ（キューは消化されない）。
+- `post.max_retries` … 投稿失敗時にジョブを `pending` に戻して再試行（回数上限で `failed`）。
+- `timeline_scan.score` … いいね/RP の重み・最小値・キーワードで候補をフィルタ。
+- `template_variables` と本文中の `{{date}}` 等 … キュー投入時・実行時に展開。
 
 ## 注意
 

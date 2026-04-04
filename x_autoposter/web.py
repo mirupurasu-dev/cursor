@@ -18,8 +18,10 @@ from x_autoposter.scheduler import (
     dry_run_next,
     enqueue_growth_if_allowed,
     run_next_due,
+    within_post_window,
 )
 from x_autoposter.store import Store
+from x_autoposter.template_render import render_post_body_for_config
 from x_autoposter.worker_state import get_worker, set_worker
 
 _PKG = Path(__file__).resolve().parent
@@ -116,6 +118,13 @@ def home(request: Request, token: str | None = Query(None)) -> Any:
     for j in jobs:
         if j.state == "failed" and j.updated_at > last24.astimezone(timezone.utc):
             alerts.append(f"失敗ジョブ: {j.id[:8]}… {j.result_message or ''}")
+
+    if not within_post_window(cfg):
+        alerts.append("現在は投稿時間外です（rate.post_window_*）。daemon はスキップします。")
+
+    fails = [j for j in jobs if j.state == "failed" and j.updated_at > last24.astimezone(timezone.utc)]
+    if len(fails) >= 3:
+        alerts.append("24時間以内に複数の失敗があります。ログとセッションを確認してください。")
 
     acct = cfg.default_account()
     return templates.TemplateResponse(
@@ -295,9 +304,15 @@ def api_timeline_scan(request: Request, token: str | None = Query(None)) -> Acti
 
 
 @app.post("/api/growth-enqueue", response_model=ActionOk)
-def api_growth(request: Request, token: str | None = Query(None)) -> ActionOk:
+def api_growth(
+    request: Request,
+    token: str | None = Query(None),
+    force: bool = Query(False),
+) -> ActionOk:
     verify_token(request, token)
     cfg, store, _ = get_app_context()
+    if not cfg.growth_phase and not force:
+        return ActionOk(ok=False, message="growth_phase が false です。force=1 で無視できます。")
     msg = enqueue_growth_if_allowed(cfg, store)
     return ActionOk(ok=True, message=msg)
 
@@ -308,22 +323,32 @@ def api_queue_add(
     token: str | None = Query(None),
     body: str = Form(...),
     scheduled_at: str = Form(""),
+    account_id: str = Form(""),
+    media_paths: str = Form(""),
+    quote_url: str = Form(""),
+    priority: int = Form(0),
 ) -> RedirectResponse:
     verify_token(request, token)
     cfg, store, expected = get_app_context()
-    acct = cfg.default_account()
+    aid = account_id.strip() or cfg.default_account().id
+    acct = cfg.get_account(aid)
     sched = None
     if scheduled_at.strip():
         sched = datetime.fromisoformat(scheduled_at.replace("Z", "+00:00"))
         if sched.tzinfo is None:
             sched = sched.replace(tzinfo=timezone.utc)
     approved = not cfg.require_post_approval
+    mp = [x.strip() for x in media_paths.replace("\n", ",").split(",") if x.strip()]
+    qu = quote_url.strip() or None
     store.add_post_job(
         acct.id,
         body.strip(),
+        media_paths=mp or None,
         scheduled_at=sched,
         approved=approved,
         state="awaiting_approval" if not approved else "pending",
+        priority=priority,
+        quoted_tweet_url=qu,
     )
     return RedirectResponse(url=f"/queue?token={expected}", status_code=303)
 
@@ -369,6 +394,47 @@ def api_job_approve(
     return RedirectResponse(url=f"/queue?token={expected}", status_code=303)
 
 
+@app.post("/api/job/priority")
+def api_job_priority(
+    request: Request,
+    token: str | None = Query(None),
+    job_id: str = Form(...),
+    priority: int = Form(...),
+) -> RedirectResponse:
+    verify_token(request, token)
+    _, store, expected = get_app_context()
+    store.update_post_job(job_id, priority=priority)
+    return RedirectResponse(url=f"/queue?token={expected}", status_code=303)
+
+
+@app.get("/growth-templates", response_class=HTMLResponse)
+def growth_templates_page(request: Request, token: str | None = Query(None)) -> Any:
+    verify_token(request, token)
+    cfg, store, expected = get_app_context()
+    rows = []
+    for t in cfg.growth.templates:
+        ov = store.is_growth_template_disabled_override(t.id)
+        rows.append({"tpl": t, "dashboard_disabled": ov})
+    return templates.TemplateResponse(
+        request,
+        "growth_templates.html",
+        {"request": request, "token": expected, "rows": rows},
+    )
+
+
+@app.post("/api/growth-template/toggle")
+def api_growth_tpl_toggle(
+    request: Request,
+    token: str | None = Query(None),
+    template_id: str = Form(...),
+    disabled: str = Form("0"),
+) -> RedirectResponse:
+    verify_token(request, token)
+    _, store, expected = get_app_context()
+    store.set_growth_template_disabled(template_id, disabled in ("1", "true", "on"))
+    return RedirectResponse(url=f"/growth-templates?token={expected}", status_code=303)
+
+
 @app.post("/api/draft/create")
 def api_draft_create(
     request: Request,
@@ -408,7 +474,8 @@ def api_draft_approve(
         raise HTTPException(404)
     acct = cfg.default_account()
     store.update_draft(draft_id, state="approved")
-    store.add_post_job(acct.id, d.body, approved=True, state="pending")
+    body = render_post_body_for_config(cfg, d.body)
+    store.add_post_job(acct.id, body, approved=True, state="pending")
     return RedirectResponse(url=f"/queue?token={expected}", status_code=303)
 
 
