@@ -1,0 +1,90 @@
+# Copy to config.yaml and edit. Paths can be absolute or relative to cwd.
+
+data_dir: ./data
+
+# Optional: require approval for all new post jobs from dashboard quick-add
+require_post_approval: false
+
+# Extra {{variable}} substitutions for growth templates and queued posts (merged with built-ins date, datetime, date_ja)
+# template_variables:
+#   campaign: "spring2026"
+
+# Growth phase (F-44): when true, dashboard shows ON; growth_enqueue still needs --force if false
+growth_phase: true
+
+dashboard:
+  host: "127.0.0.1"
+  port: 8765
+  # true = bind 0.0.0.0 so phone on same Wi‑Fi can open (or use: x-autoposter dashboard --lan)
+  bind_all_interfaces: false
+  # If set, used for ?token= auth. Else auto-generated on first dashboard start.
+  # secret_token: "change-me"
+
+accounts:
+  - id: default
+    label: Main account
+    # Persistent Chromium profile (login once with: x-autoposter login)
+    user_data_dir: ./data/browser-profile-default
+
+timeline_scan:
+  feed_url: "https://x.com/home"
+  max_scrolls: 25
+  scroll_pause_ms: 1200
+  scroll_jitter_ms: 400
+  max_items: 200
+  exclude_promoted: true
+  # Heuristic selectors; override when X changes UI
+  article_selector: 'article[data-testid="tweet"]'
+  metric_fallback_max: 0
+  score:
+    w_like: 1.0
+    w_repost: 2.0
+    w_reply: 0.5
+    # min_likes: 10
+    # min_reposts: 2
+    # keyword_contains: "#相互フォロー"
+
+rate:
+  min_interval_seconds: 90
+  max_posts_per_day: 50
+  jitter_seconds: 45
+  # Optional local-time window (e.g. JST). Omit = 24h.
+  # post_window_start_hour: 8
+  # post_window_end_hour: 23
+  post_window_tz_offset_hours: 9
+
+post:
+  max_retries: 2
+  retry_delay_seconds: 45
+
+growth:
+  min_interval_minutes: 240
+  max_per_day: 6
+  rotation: sequential  # sequential | random
+  similarity_recent_jobs: 8
+  templates:
+    - id: ff-1
+      enabled: true
+      text: "成人向けアカウントです。#相互フォロー 歓迎。フォローいただければ気づき次第フォロバします（内容によりお断りする場合があります）。"
+    - id: ff-2
+      enabled: true
+      text: "創作・趣味の記録用です。同ジャンルさん #FF の方はぜひ。"
+
+playwright:
+  headless: false
+  timeout_ms: 45000
+  # Phone-only (Termux): path to system Chromium — see docs/MOBILE_TERMUX.md
+  # chromium_executable: /data/data/com.termux/files/usr/bin/chromium
+  # extra_browser_args: ["--no-sandbox", "--disable-dev-shm-usage"]
+  compose_css: '[data-testid="tweetTextarea_0"]'
+  post_button_css: '[data-testid="tweetButton"]'
+  # Human-like pointer: curved mouse.move + mouse.click(delay=...) — not element.click()
+  human_like: true
+  human_mouse_steps_min: 12
+  human_mouse_steps_max: 28
+  human_click_jitter_ratio: 0.18
+  click_delay_ms_min: 55
+  click_delay_ms_max: 180
+  type_delay_ms_min: 18
+  type_delay_ms_max: 95
+  # select_all_modifier: auto  # control | meta | auto (auto: Meta on macOS, else Control)

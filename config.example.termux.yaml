@@ -1,0 +1,40 @@
+# Example for Android Termux (phone-only). Copy to ~/autoposter/config.yaml and adjust paths.
+# See docs/MOBILE_TERMUX.md for full setup.
+
+data_dir: ~/autoposter/data
+
+dashboard:
+  host: "127.0.0.1"
+  port: 8765
+  bind_all_interfaces: false
+
+accounts:
+  - id: default
+    label: Phone
+    user_data_dir: ~/autoposter/browser-profile
+
+playwright:
+  headless: false
+  # After: pkg install chromium && playwright install chromium
+  chromium_executable: /data/data/com.termux/files/usr/bin/chromium
+  extra_browser_args:
+    - "--no-sandbox"
+    - "--disable-dev-shm-usage"
+  timeout_ms: 60000
+
+timeline_scan:
+  max_scrolls: 15
+  scroll_pause_ms: 1500
+
+rate:
+  min_interval_seconds: 120
+  max_posts_per_day: 30
+
+growth_phase: true
+growth:
+  min_interval_minutes: 300
+  max_per_day: 4
+  templates:
+    - id: ff-1
+      enabled: true
+      text: "アカウントのご案内です。#相互フォロー 歓迎（内容によりお断りする場合があります）。"

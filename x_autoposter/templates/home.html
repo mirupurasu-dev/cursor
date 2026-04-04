@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}ホーム — X Autoposter{% endblock %}
+{% block head %}
+<script>
+async function postAction(url) {
+  const u = new URL(url, window.location.origin);
+  u.searchParams.set('token', {{ token | tojson }});
+  const r = await fetch(u, { method: 'POST' });
+  const j = await r.json();
+  alert(j.message || JSON.stringify(j));
+  location.reload();
+}
+</script>
+{% endblock %}
+{% block body %}
+<h1>概要</h1>
+<p class="muted">相互フォローの自動化は行いません。投稿・走査は X の規約と法令に従って運用してください。</p>
+{% for a in alerts %}
+<div class="alert">{{ a }}</div>
+{% endfor %}
+
+<div class="grid cols-3">
+  <div class="card">
+    <h2>本日の予約</h2>
+    <p style="font-size:1.75rem;margin:0;">{{ sched_today }}</p>
+  </div>
+  <div class="card">
+    <h2>待機キュー</h2>
+    <p style="font-size:1.75rem;margin:0;">{{ pending_count }}</p>
+    {% if awaiting_count %}<p class="muted">承認待ち {{ awaiting_count }}</p>{% endif %}
+  </div>
+  <div class="card">
+    <h2>24h 成功 / 失敗</h2>
+    <p style="font-size:1.75rem;margin:0;"><span class="ok">{{ ok24 }}</span> / <span class="fail">{{ fail24 }}</span></p>
+  </div>
+</div>
+
+<div class="grid cols-2">
+  <div class="card">
+    <h2>成長フェーズ</h2>
+    <p>{% if growth_phase %}<span class="ok">ON</span>{% else %}<span class="muted">OFF</span>{% endif %}（config の growth_phase）</p>
+    <p class="muted">アクティブ想定: {{ active_account }}</p>
+  </div>
+  <div class="card">
+    <h2>次の実行</h2>
+    {% if next_job %}
+    <p>{{ next_job.scheduled_at or next_job.created_at }} — {{ next_job.body[:80] }}{% if next_job.body|length > 80 %}…{% endif %}</p>
+    {% else %}
+    <p class="muted">該当なし</p>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card">
+  <h2>ワーカー</h2>
+  <p><strong>投稿</strong>: {{ post_worker.status }} — {{ post_worker.message }}</p>
+  <p><strong>走査</strong>: {{ scan_worker.status }} — {{ scan_worker.message }}</p>
+</div>
+
+<div class="card">
+  <h2>クイック操作</h2>
+  <p class="btn-row">
+    <button type="button" class="btn btn-primary" onclick="postAction('/api/run-once')">今すぐ1件投稿</button>
+    <button type="button" class="btn" onclick="postAction('/api/dry-run')">ドライラン</button>
+    <button type="button" class="btn" onclick="postAction('/api/timeline-scan')">タイムライン走査</button>
+    <button type="button" class="btn" onclick="postAction('/api/growth-enqueue')">成長テンプレをキューへ</button>
+    <button type="button" class="btn" onclick="postAction('/api/growth-enqueue?force=1')">成長テンプレ（phase無視）</button>
+  </p>
+  <p class="muted">「今すぐ投稿」は確認なしで実行します。レート制限は scheduler が適用します。</p>
+  <p><a class="btn" href="/quick?token={{ token }}" style="display:inline-block;margin-top:0.5rem;">スマホ用クイック画面</a></p>
+</div>
+{% endblock %}

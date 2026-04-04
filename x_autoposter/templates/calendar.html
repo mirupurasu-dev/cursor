@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}カレンダー — X Autoposter{% endblock %}
+{% block body %}
+<h1>予約（日付別）</h1>
+<p class="muted">同じ日に複数ある場合は下に並びます。</p>
+{% for day, list in by_day.items() %}
+<div class="card">
+  <h2>{{ day }}</h2>
+  <ul style="margin:0;padding-left:1.1rem;">
+    {% for j in list %}
+    <li>{{ j.scheduled_at }} — {{ j.state }} — {{ j.body[:100] }}{% if j.body|length > 100 %}…{% endif %}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% else %}
+<p class="muted">予約付きジョブがありません。</p>
+{% endfor %}
+{% endblock %}

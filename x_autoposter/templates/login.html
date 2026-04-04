@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}ログイン — X Autoposter{% endblock %}
+{% block body %}
+<h1>ダッシュボード</h1>
+<p class="muted">CLI で <code>x-autoposter dashboard</code> を実行すると表示されるトークンを入力してください。</p>
+{% if error %}
+<div class="alert">{{ error }}</div>
+{% endif %}
+<div class="card" style="max-width: 420px;">
+  <form method="post" action="/login">
+    <label for="token">トークン</label>
+    <input id="token" name="token" type="password" autocomplete="off" required>
+    <p style="margin-top:1rem;"><button type="submit" class="btn btn-primary">入る</button></p>
+  </form>
+</div>
+{% endblock %}

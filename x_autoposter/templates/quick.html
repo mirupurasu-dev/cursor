@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}クイック — X Autoposter{% endblock %}
+{% block head %}
+<script>
+async function postAction(url) {
+  const u = new URL(url, window.location.origin);
+  u.searchParams.set('token', {{ token | tojson }});
+  const r = await fetch(u, { method: 'POST' });
+  const j = await r.json();
+  alert(j.message || JSON.stringify(j));
+  location.reload();
+}
+function copyBookmark() {
+  const t = {{ bookmark_url | tojson }};
+  navigator.clipboard.writeText(t).then(() => alert('URLをコピーしました。ホーム画面に追加できます。')).catch(() => prompt('コピーして保存:', t));
+}
+</script>
+<style>
+  .quick-actions .btn { width: 100%; margin-bottom: 0.5rem; font-size: 1rem; padding: 0.75rem 1rem; min-height: 52px; }
+  .quick-hint { font-size: 0.85rem; color: var(--muted); margin-top: 0.5rem; }
+</style>
+{% endblock %}
+{% block body %}
+<h1>クイック</h1>
+<p class="muted">スマホ向けの大きいボタンです。PC で <code>x-autoposter dashboard --lan</code> のとき、同じ Wi‑Fi から下の「設定」の URL 例を開いてください。</p>
+
+<div class="card">
+  <h2>すぐ投稿をキューへ</h2>
+  <form method="post" action="/api/queue/add?token={{ token }}">
+    <p><textarea name="body" placeholder="本文" required rows="5" style="min-height:120px;font-size:1rem;"></textarea></p>
+    <p><label class="muted">アカウント</label>
+    <select name="account_id" style="width:100%;padding:0.6rem;border-radius:8px;background:var(--bg);color:var(--text);border:1px solid var(--border);font-size:1rem;">
+      {% for a in accounts %}
+      <option value="{{ a.id }}">{{ a.label or a.id }}</option>
+      {% endfor %}
+    </select></p>
+    <p><button type="submit" class="btn btn-primary" style="width:100%;min-height:52px;font-size:1.05rem;">キューに追加</button></p>
+  </form>
+</div>
+
+<div class="card quick-actions">
+  <h2>よく使う操作</h2>
+  <button type="button" class="btn btn-primary" onclick="postAction('/api/run-once')">今すぐ1件投稿</button>
+  <button type="button" class="btn" onclick="postAction('/api/dry-run')">ドライラン</button>
+  <button type="button" class="btn" onclick="postAction('/api/timeline-scan')">タイムライン走査</button>
+  <button type="button" class="btn" onclick="postAction('/api/growth-enqueue')">成長テンプレをキューへ</button>
+  <button type="button" class="btn" onclick="postAction('/api/growth-enqueue?force=1')">成長（phase無視）</button>
+  <p class="quick-hint">「今すぐ投稿」は確認なしで実行されます。</p>
+</div>
+
+<div class="card">
+  <h2>ホーム画面に追加</h2>
+  <p class="muted">このページの URL をコピーして、ブラウザの「ホームに追加」でショートカットできます。</p>
+  <button type="button" class="btn" onclick="copyBookmark()" style="width:100%;min-height:48px;">クイックページのURLをコピー</button>
+</div>
+
+<p><a href="/?token={{ token }}">通常のホームへ</a></p>
+{% endblock %}

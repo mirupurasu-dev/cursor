@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}下書き — X Autoposter{% endblock %}
+{% block body %}
+<h1>下書き・承認</h1>
+<p class="muted">承認すると投稿キュー（pending）に入ります。原文のコピペのみは避けてください。</p>
+{% for d in rows %}
+<div class="card">
+  <p class="muted">{{ d.state }} — candidate {{ d.candidate_id[:8] }}…</p>
+  <form method="post" action="/api/draft/update?token={{ token }}">
+    <input type="hidden" name="draft_id" value="{{ d.id }}">
+    <textarea name="body">{{ d.body }}</textarea>
+    <p>
+      <button type="submit" class="btn">保存</button>
+    </p>
+  </form>
+  {% if d.state == 'draft' %}
+  <form class="inline" method="post" action="/api/draft/approve?token={{ token }}" onsubmit="return confirm('キューに入れますか？');">
+    <input type="hidden" name="draft_id" value="{{ d.id }}">
+    <button type="submit" class="btn btn-primary">承認してキューへ</button>
+  </form>
+  <form class="inline" method="post" action="/api/draft/reject?token={{ token }}">
+    <input type="hidden" name="draft_id" value="{{ d.id }}">
+    <button type="submit" class="btn btn-danger">却下</button>
+  </form>
+  {% endif %}
+</div>
+{% else %}
+<p class="muted">下書きがありません。</p>
+{% endfor %}
+{% endblock %}

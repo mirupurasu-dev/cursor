@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}設定 — X Autoposter{% endblock %}
+{% block head %}
+<script>
+function copyText(t) {
+  navigator.clipboard.writeText(t).then(() => alert('コピーしました')).catch(() => prompt('手動コピー:', t));
+}
+</script>
+{% endblock %}
+{% block body %}
+<h1>設定（参照）</h1>
+<p class="muted">編集は <code>config.yaml</code> を直接変更してください。</p>
+
+<div class="card">
+  <h2>スマホから使う</h2>
+  <p class="muted">PC とスマホを<strong>同じ Wi‑Fi</strong>にしてください。PC で <code>x-autoposter dashboard --lan</code> を実行し、下のいずれかの URL をスマホのブラウザで開きます（トークン付き）。</p>
+  <p><strong>この端末で開いているクイック URL</strong>（ブックマーク推奨）:</p>
+  <p style="word-break:break-all;font-size:0.85rem;"><code>{{ quick_url_this_device }}</code></p>
+  <p><button type="button" class="btn" onclick="copyText({{ quick_url_this_device | tojson }})">上のURLをコピー</button></p>
+  {% if cfg.dashboard.bind_all_interfaces %}
+  <p class="ok">config で <code>dashboard.bind_all_interfaces: true</code> です。LAN から届きます。</p>
+  {% else %}
+  <p class="muted">LAN 公開はオフです。CLI で <code>--lan</code> を付けるか、<code>dashboard.bind_all_interfaces: true</code> を設定してください。</p>
+  {% endif %}
+  {% if lan_ip_list %}
+  <p class="muted">この PC の IP の例（環境により異なります）:</p>
+  <ul>
+    {% for ip in lan_ip_list %}
+    <li><code>{{ ip }}</code></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if lan_url_examples %}
+  <p class="muted">スマホ用 URL の例（ポート {{ cfg.dashboard.port }}）:</p>
+  <ul style="font-size:0.8rem;word-break:break-all;">
+    {% for line in lan_url_examples %}
+    <li><code>{{ line }}</code></li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <p class="muted">※ HTTP のため、公共 Wi‑Fi では使わないでください。トークンは他人に渡さないでください。</p>
+  <p class="muted"><strong>PC なしで使う</strong>: Android の Termux 向け手順はリポジトリの <code>docs/MOBILE_TERMUX.md</code>、設定例は <code>config.example.termux.yaml</code>。起動は <code>x-autoposter mobile</code>。</p>
+</div>
+
+<div class="card">
+  <p><strong>config</strong>: <code>{{ config_path }}</code></p>
+  <p><strong>data_dir</strong>: <code>{{ data_dir }}</code></p>
+  <p><strong>フィード URL</strong>: {{ cfg.timeline_scan.feed_url }}</p>
+  <p><strong>1日上限</strong>: {{ cfg.rate.max_posts_per_day }} / <strong>最小間隔秒</strong>: {{ cfg.rate.min_interval_seconds }}</p>
+  <p><strong>成長 1日上限</strong>: {{ cfg.growth.max_per_day }} / <strong>最短間隔(分)</strong>: {{ cfg.growth.min_interval_minutes }}</p>
+  <p><strong>Playwright headless</strong>: {{ cfg.playwright.headless }}</p>
+  <p><strong>承認必須（ダッシュボード即時投稿）</strong>: {{ cfg.require_post_approval }}</p>
+  <p><strong>dashboard.bind_all_interfaces</strong>: {{ cfg.dashboard.bind_all_interfaces }}</p>
+</div>
+<div class="card">
+  <h2>成長テンプレ</h2>
+  <ul>
+    {% for t in cfg.growth.templates %}
+    <li>{% if t.enabled %}✓{% else %}✗{% endif %} <code>{{ t.id }}</code> — {{ t.text[:100] }}{% if t.text|length > 100 %}…{% endif %}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

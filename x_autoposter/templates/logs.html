@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}ログ — X Autoposter{% endblock %}
+{% block head %}
+{% if auto_tail %}
+<meta http-equiv="refresh" content="5">
+{% endif %}
+{% endblock %}
+{% block body %}
+<h1>ログ</h1>
+<p>
+  <a class="btn" href="/logs?token={{ token }}">通常</a>
+  <a class="btn" href="/logs?token={{ token }}&tail=1">5秒自動更新</a>
+</p>
+<div class="card" style="overflow-x:auto;">
+  <table>
+    <thead><tr><th>時刻</th><th>級</th><th>垢</th><th>メッセージ</th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="muted" style="white-space:nowrap;">{{ r.ts }}</td>
+        <td>{{ r.level }}</td>
+        <td class="muted">{{ r.account_id or '—' }}</td>
+        <td>{{ r.message }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
