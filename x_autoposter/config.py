@@ -78,6 +78,21 @@ class PlaywrightConfig(BaseModel):
     # Optional CSS for composer when role-based lookup fails
     compose_css: str | None = '[data-testid="tweetTextarea_0"]'
     post_button_css: str | None = '[data-testid="tweetButton"]'
+    # Human-like pointer: curved moves + mouse.click (CDP), not element.click()
+    human_like: bool = True
+    human_mouse_steps_min: int = 12
+    human_mouse_steps_max: int = 28
+    human_mouse_curve_px_max: float = 48.0
+    human_move_step_delay_ms_max: int = 12
+    human_click_jitter_ratio: float = 0.18
+    pre_click_hover_ms_min: int = 40
+    pre_click_hover_ms_max: int = 220
+    click_delay_ms_min: int = 55
+    click_delay_ms_max: int = 180
+    type_delay_ms_min: int = 18
+    type_delay_ms_max: int = 95
+    # Select-all before typing: Control+a or Meta+a (darwin)
+    select_all_modifier: Literal["control", "meta", "auto"] = "auto"
 
 
 class AppConfig(BaseModel):

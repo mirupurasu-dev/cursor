@@ -80,5 +80,6 @@ python3 -m pytest tests/ -q
 
 ## 注意
 
+- クリックは **要素の `.click()` ではなく**、バウンディングボックス内の座標へ曲線的に `mouse.move` したうえで `mouse.click(delay=…)` する実装です（`playwright.human_like`）。速さは `config.yaml` で調整できます。
 - X の DOM は頻繁に変わるため、`config.yaml` の `timeline_scan.article_selector` や `playwright_ops` の操作は**メンテが必要**になることがあります。
 - 本リポジトリは自動化の枠組みを提供するものであり、誤用によるアカウント制限・法的問題について作者は責任を負いません。

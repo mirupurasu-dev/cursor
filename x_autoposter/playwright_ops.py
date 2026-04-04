@@ -13,6 +13,11 @@ from urllib.parse import urljoin
 from playwright.sync_api import BrowserContext, Page, Playwright, sync_playwright
 
 from x_autoposter.config import AppConfig
+from x_autoposter.human_playwright import (
+    human_click_locator,
+    human_focus_and_type,
+    human_scroll_wheel,
+)
 from x_autoposter.metrics_parse import parse_count
 from x_autoposter.store import EngagementCandidate, Store
 
@@ -65,14 +70,14 @@ def _find_compose(page: Page, cfg: AppConfig) -> Any:
 def _click_post_button(page: Page, cfg: AppConfig) -> None:
     btn = page.get_by_role("button", name=re.compile("^Post$|^ポスト$", re.I))
     if btn.count():
-        btn.first.click(timeout=15000)
+        human_click_locator(page, btn.first, cfg)
         return
     if cfg.playwright.post_button_css:
         pb = page.locator(cfg.playwright.post_button_css).first
         if pb.count():
-            pb.click(timeout=15000)
+            human_click_locator(page, pb, cfg)
             return
-    page.locator('[data-testid="tweetButton"]').first.click(timeout=15000)
+    human_click_locator(page, page.locator('[data-testid="tweetButton"]').first, cfg)
 
 
 def post_text(
@@ -101,17 +106,19 @@ def post_text(
 
             if quoted_tweet_url:
                 page.goto(quoted_tweet_url, wait_until="domcontentloaded")
-                time.sleep(1 + random.random())
+                time.sleep(1 + random.random() * 0.8)
                 rt = page.locator('[data-testid="retweet"]').first
                 if not rt.count():
                     rt = page.locator('[data-testid="unretweet"]').first
-                rt.click(timeout=15000)
-                time.sleep(0.5)
+                human_click_locator(page, rt, cfg)
+                time.sleep(0.35 + random.random() * 0.35)
                 quote_item = page.get_by_role("menuitem", name=re.compile("引用|Quote", re.I))
                 if not quote_item.count():
-                    quote_item = page.locator("span").filter(has_text=re.compile("^引用$|^Quote$", re.I)).first
-                quote_item.click(timeout=10000)
-                time.sleep(1)
+                    quote_item = page.locator("span").filter(
+                        has_text=re.compile("^引用$|^Quote$", re.I)
+                    ).first
+                human_click_locator(page, quote_item, cfg)
+                time.sleep(0.6 + random.random() * 0.5)
             else:
                 page.goto("https://x.com/compose/post", wait_until="domcontentloaded")
                 time.sleep(1 + random.random())
@@ -120,15 +127,15 @@ def post_text(
                     time.sleep(1)
 
             compose = _find_compose(page, cfg)
-            compose.click(timeout=15000)
-            compose.fill(body, timeout=15000)
+            human_focus_and_type(page, compose, body, cfg)
             if media_paths:
+                # ファイル選択はブラウザ API 経由（人間の「追加」クリックは UI 依存のため省略可）
                 file_input = page.locator('input[type="file"]')
                 mp = [str(Path(x).expanduser().resolve()) for x in media_paths]
                 file_input.first.set_input_files(mp)
-                time.sleep(2)
+                time.sleep(1.2 + random.random())
             _click_post_button(page, cfg)
-            time.sleep(3)
+            time.sleep(2.2 + random.random() * 1.2)
             store.log(
                 "INFO",
                 "Posted via composer",
@@ -309,7 +316,7 @@ def scan_timeline(
                     collected.append(cand)
 
                 pause = (tcfg.scroll_pause_ms + random.randint(0, tcfg.scroll_jitter_ms)) / 1000
-                page.mouse.wheel(0, 2000)
+                human_scroll_wheel(page, 1600 + random.uniform(0, 800), cfg)
                 time.sleep(pause)
                 if progress_callback:
                     progress_callback(depth + 1, len(collected))
