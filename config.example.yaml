@@ -73,6 +73,9 @@ growth:
 playwright:
   headless: false
   timeout_ms: 45000
+  # Phone-only (Termux): path to system Chromium — see docs/MOBILE_TERMUX.md
+  # chromium_executable: /data/data/com.termux/files/usr/bin/chromium
+  # extra_browser_args: ["--no-sandbox", "--disable-dev-shm-usage"]
   compose_css: '[data-testid="tweetTextarea_0"]'
   post_button_css: '[data-testid="tweetButton"]'
   # Human-like pointer: curved mouse.move + mouse.click(delay=...) — not element.click()

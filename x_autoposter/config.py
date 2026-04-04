@@ -77,6 +77,10 @@ class AccountConfig(BaseModel):
 class PlaywrightConfig(BaseModel):
     headless: bool = False
     timeout_ms: int = 45000
+    # Termux / custom Chromium: path to chrome or chromium binary (or env X_AUTOPOSTER_CHROMIUM)
+    chromium_executable: str | None = None
+    # Appended to default args (e.g. Termux: --no-sandbox, --disable-dev-shm-usage)
+    extra_browser_args: list[str] = Field(default_factory=list)
     # Optional CSS for composer when role-based lookup fails
     compose_css: str | None = '[data-testid="tweetTextarea_0"]'
     post_button_css: str | None = '[data-testid="tweetButton"]'

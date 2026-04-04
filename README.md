@@ -41,6 +41,16 @@ python3 -m x_autoposter.cli dashboard
 3. ログイン後、**クイック**（`/quick`）をブックマークまたはホーム画面に追加すると操作しやすいです。
 4. **HTTP + トークン**のため、公共 Wi‑Fi では使わないでください。
 
+### スマホ単体（PC 不要・Android）
+
+**Android + Termux** 上で Python・Chromium・本ツールを動かし、同じ端末のブラウザから `http://127.0.0.1` のダッシュボードを開きます。
+
+- 手順は [docs/MOBILE_TERMUX.md](docs/MOBILE_TERMUX.md) を参照
+- 設定例: [config.example.termux.yaml](config.example.termux.yaml)（`playwright.chromium_executable` と `extra_browser_args`）
+- 起動: `x-autoposter mobile`（localhost 固定でダッシュボード）
+
+**iPhone 単体**で同じことは事実上できません（ブラウザ拡張やショートカットだけでは Playwright 相当の自動投稿は不可）。代替は別端末（Android タブレット等）かリモート実行です。
+
 ## CLI 例
 
 ```bash

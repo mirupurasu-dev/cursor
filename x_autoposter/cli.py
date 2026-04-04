@@ -261,6 +261,41 @@ def dashboard(
     )
 
 
+@app.command()
+def mobile(
+    port: Optional[int] = typer.Option(None, "--port"),
+) -> None:
+    """Dashboard on this phone only (127.0.0.1). Use with Termux; open URL in Chrome on same device."""
+    cfg = load_config(_cfg_path())
+    data = cfg.resolve_data_dir()
+    data.mkdir(parents=True, exist_ok=True)
+    token = ensure_dashboard_token(cfg, data)
+    p = port or cfg.dashboard.port
+    h = "127.0.0.1"
+    typer.echo("スマホ単体モード: この端末のブラウザで次を開いてください。")
+    typer.echo(f"トークン: {token}")
+    quick = f"http://127.0.0.1:{p}/quick?token={token}"
+    home = f"http://127.0.0.1:{p}/?token={token}"
+    typer.echo(f"  クイック: {quick}")
+    typer.echo(f"  ホーム:   {home}")
+    if os.environ.get("TERMUX_VERSION"):
+        typer.echo("")
+        typer.echo("Termux からブラウザを開く例（トークンを置き換え）:")
+        typer.echo(
+            f'  am start -a android.intent.action.VIEW -d "{quick}"'
+        )
+    typer.echo("")
+    typer.echo("詳細: docs/MOBILE_TERMUX.md（リポジトリ内）")
+    os.environ["X_AUTOPOSTER_CONFIG_PATH"] = str(_cfg_path().resolve())
+    uvicorn.run(
+        "x_autoposter.web:app",
+        host=h,
+        port=p,
+        factory=False,
+        log_level="info",
+    )
+
+
 def main() -> None:
     app()
 

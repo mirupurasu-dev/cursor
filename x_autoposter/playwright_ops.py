@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import os
+
 import hashlib
 import random
 import re
@@ -32,12 +34,18 @@ def launch_context(
     acct = cfg.get_account(account_id)
     user_data = Path(acct.user_data_dir).expanduser().resolve()
     user_data.mkdir(parents=True, exist_ok=True)
-    browser = p.chromium.launch_persistent_context(
-        user_data_dir=str(user_data),
-        headless=cfg.playwright.headless,
-        channel=None,
-        args=["--disable-blink-features=AutomationControlled"],
-    )
+    base_args = ["--disable-blink-features=AutomationControlled"]
+    base_args.extend(cfg.playwright.extra_browser_args)
+    exe = os.environ.get("X_AUTOPOSTER_CHROMIUM") or cfg.playwright.chromium_executable
+    kw: dict[str, Any] = {
+        "user_data_dir": str(user_data),
+        "headless": cfg.playwright.headless,
+        "channel": None,
+        "args": base_args,
+    }
+    if exe:
+        kw["executable_path"] = str(Path(exe).expanduser().resolve())
+    browser = p.chromium.launch_persistent_context(**kw)
     browser.set_default_timeout(cfg.playwright.timeout_ms)
     return browser, user_data
 
