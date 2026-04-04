@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}設定 — X Autoposter{% endblock %}
+{% block body %}
+<h1>設定（参照）</h1>
+<p class="muted">編集は <code>config.yaml</code> を直接変更してください。</p>
+<div class="card">
+  <p><strong>config</strong>: <code>{{ config_path }}</code></p>
+  <p><strong>data_dir</strong>: <code>{{ data_dir }}</code></p>
+  <p><strong>フィード URL</strong>: {{ cfg.timeline_scan.feed_url }}</p>
+  <p><strong>1日上限</strong>: {{ cfg.rate.max_posts_per_day }} / <strong>最小間隔秒</strong>: {{ cfg.rate.min_interval_seconds }}</p>
+  <p><strong>成長 1日上限</strong>: {{ cfg.growth.max_per_day }} / <strong>最短間隔(分)</strong>: {{ cfg.growth.min_interval_minutes }}</p>
+  <p><strong>Playwright headless</strong>: {{ cfg.playwright.headless }}</p>
+  <p><strong>承認必須（ダッシュボード即時投稿）</strong>: {{ cfg.require_post_approval }}</p>
+</div>
+<div class="card">
+  <h2>成長テンプレ</h2>
+  <ul>
+    {% for t in cfg.growth.templates %}
+    <li>{% if t.enabled %}✓{% else %}✗{% endif %} <code>{{ t.id }}</code> — {{ t.text[:100] }}{% if t.text|length > 100 %}…{% endif %}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

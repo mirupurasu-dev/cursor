@@ -1,1 +1,65 @@
-# cursor
+# x-autoposter
+
+公式 X API を使わず、**Playwright** でブラウザ操作しつつ投稿キュー・タイムライン走査（参考用）・**ローカルダッシュボード**をまとめた CLI ツールです。要件の詳細は [docs/requirements-x-auto-poster.md](docs/requirements-x-auto-poster.md) を参照してください。
+
+## 前提
+
+- Python 3.11+
+- 利用は **X の利用規約・法令・表現規制**に従うこと（相互フォローの自動化はしません。第三者投稿の無断同一文面の自動投稿もしません）。
+
+## セットアップ
+
+```bash
+python3 -m pip install -e ".[dev]"
+python3 -m playwright install chromium
+cp config.example.yaml config.yaml
+# config.yaml の accounts[].user_data_dir などを編集
+```
+
+## 初回ログイン（セッション保存）
+
+```bash
+python3 -m x_autoposter.cli login --account default
+```
+
+開いた Chromium で X にログインし、ターミナルが止まったら **デバッグツールバーで Resume**（`page.pause()`）するか、ウィンドウを閉じて終了してください。
+
+## ダッシュボード（ローカル）
+
+```bash
+x-autoposter dashboard
+# または
+python3 -m x_autoposter.cli dashboard
+```
+
+表示された URL の `token=` をブラウザで開くか、ログイン画面に貼り付けます。トークンは `data/dashboard_token.txt` に保存されます（`config.yaml` の `dashboard.secret_token` で固定も可）。
+
+## CLI 例
+
+```bash
+# 投稿をキューへ（早い順で実行）
+x-autoposter schedule "本文テスト" --account default
+
+# 成長テンプレを1件キューへ（クールダウン・1日上限あり）
+x-autoposter growth-enqueue
+
+# 次の1件を投稿
+x-autoposter run-once
+
+# 定期実行（ポーリング）
+x-autoposter daemon --interval 120
+
+# タイムライン走査（いいね/RP 指標は UI に依存し未表示のこともある）
+x-autoposter timeline-scan
+```
+
+## テスト
+
+```bash
+python3 -m pytest tests/ -q
+```
+
+## 注意
+
+- X の DOM は頻繁に変わるため、`config.yaml` の `timeline_scan.article_selector` や `playwright_ops` の操作は**メンテが必要**になることがあります。
+- 本リポジトリは自動化の枠組みを提供するものであり、誤用によるアカウント制限・法的問題について作者は責任を負いません。

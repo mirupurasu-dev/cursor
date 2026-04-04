@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}キュー — X Autoposter{% endblock %}
+{% block body %}
+<h1>投稿キュー</h1>
+<div class="card">
+  <h2>手動追加</h2>
+  <form method="post" action="/api/queue/add?token={{ token }}">
+    <p><textarea name="body" placeholder="本文" required></textarea></p>
+    <p><label class="muted">予約日時（ISO、空なら早い順）</label><br>
+    <input name="scheduled_at" placeholder="例: 2026-03-28T15:00:00+09:00"></p>
+    <button type="submit" class="btn btn-primary">キューへ追加</button>
+  </form>
+</div>
+<div class="card" style="overflow-x:auto;">
+  <table>
+    <thead>
+      <tr>
+        <th>状態</th>
+        <th>予定</th>
+        <th>本文</th>
+        <th>操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for j in jobs %}
+      <tr>
+        <td>{{ j.state }}{% if not j.approved %} <span class="muted">未承認</span>{% endif %}</td>
+        <td class="muted">{{ j.scheduled_at or '—' }}</td>
+        <td>{{ j.body[:120] }}{% if j.body|length > 120 %}…{% endif %}</td>
+        <td>
+          {% if j.state in ('pending','awaiting_approval') %}
+          <form class="inline" method="post" action="/api/job/cancel?token={{ token }}" onsubmit="return confirm('キャンセルしますか？');">
+            <input type="hidden" name="job_id" value="{{ j.id }}">
+            <button type="submit" class="btn btn-danger">取消</button>
+          </form>
+          {% endif %}
+          {% if j.state == 'awaiting_approval' %}
+          <form class="inline" method="post" action="/api/job/approve?token={{ token }}">
+            <input type="hidden" name="job_id" value="{{ j.id }}">
+            <button type="submit" class="btn">承認</button>
+          </form>
+          {% endif %}
+          {% if j.state in ('pending','awaiting_approval') %}
+          <form method="post" action="/api/job/reschedule?token={{ token }}" style="margin-top:0.35rem;">
+            <input type="hidden" name="job_id" value="{{ j.id }}">
+            <input name="scheduled_at" placeholder="再予約 ISO" style="width:100%;max-width:240px;">
+            <button type="submit" class="btn">再予約</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

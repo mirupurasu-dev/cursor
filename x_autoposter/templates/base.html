@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}X Autoposter{% endblock %}</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #1a2332;
+      --border: #2f3d52;
+      --text: #e7ecf3;
+      --muted: #8b9cb3;
+      --accent: #1d9bf0;
+      --danger: #f4212e;
+      --ok: #00ba7c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      min-height: 100vh;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1100px; margin: 0 auto; padding: 1rem 1.25rem; }
+    nav {
+      display: flex; flex-wrap: wrap; gap: 0.5rem 1rem;
+      align-items: center;
+      padding: 0.75rem 0;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 1.25rem;
+    }
+    nav a { font-size: 0.9rem; }
+    .brand { font-weight: 600; margin-right: auto; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1rem;
+    }
+    .grid { display: grid; gap: 1rem; }
+    @media (min-width: 640px) {
+      .grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+      .grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+    }
+    .muted { color: var(--muted); font-size: 0.875rem; }
+    .btn {
+      display: inline-block;
+      padding: 0.45rem 0.9rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      font-size: 0.875rem;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-danger { border-color: var(--danger); color: var(--danger); }
+    input, textarea {
+      width: 100%;
+      padding: 0.5rem 0.65rem;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font: inherit;
+    }
+    textarea { min-height: 88px; resize: vertical; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+    th, td { text-align: left; padding: 0.45rem 0.35rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { color: var(--muted); font-weight: 500; }
+    .alert { background: rgba(244,33,46,0.12); border: 1px solid var(--danger); padding: 0.65rem 0.85rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.9rem; }
+    .ok { color: var(--ok); }
+    .fail { color: var(--danger); }
+    h1 { font-size: 1.35rem; margin: 0 0 1rem; font-weight: 600; }
+    h2 { font-size: 1.05rem; margin: 0 0 0.65rem; color: var(--muted); font-weight: 600; }
+    form.inline { display: inline; }
+  </style>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <div class="wrap">
+    {% if token is defined and token %}
+    <nav>
+      <span class="brand">X Autoposter</span>
+      <a href="/?token={{ token }}">ホーム</a>
+      <a href="/queue?token={{ token }}">キュー</a>
+      <a href="/calendar?token={{ token }}">カレンダー</a>
+      <a href="/candidates?token={{ token }}">候補</a>
+      <a href="/drafts?token={{ token }}">下書き</a>
+      <a href="/logs?token={{ token }}">ログ</a>
+      <a href="/settings?token={{ token }}">設定</a>
+    </nav>
+    {% endif %}
+    {% block body %}{% endblock %}
+  </div>
+</body>
+</html>

@@ -1,0 +1,53 @@
+# Copy to config.yaml and edit. Paths can be absolute or relative to cwd.
+
+data_dir: ./data
+
+# Optional: require approval for all new post jobs from dashboard quick-add
+require_post_approval: false
+
+# Growth phase (F-44): when true, dashboard shows ON; growth cooldown still applies
+growth_phase: true
+
+dashboard:
+  host: "127.0.0.1"
+  port: 8765
+  # If set, used for ?token= auth. Else auto-generated on first dashboard start.
+  # secret_token: "change-me"
+
+accounts:
+  - id: default
+    label: Main account
+    # Persistent Chromium profile (login once with: x-autoposter login)
+    user_data_dir: ./data/browser-profile-default
+
+timeline_scan:
+  feed_url: "https://x.com/home"
+  max_scrolls: 25
+  scroll_pause_ms: 1200
+  scroll_jitter_ms: 400
+  max_items: 200
+  exclude_promoted: true
+  # Heuristic selectors; override when X changes UI
+  article_selector: 'article[data-testid="tweet"]'
+  metric_fallback_max: 0
+
+rate:
+  min_interval_seconds: 90
+  max_posts_per_day: 50
+  jitter_seconds: 45
+
+growth:
+  min_interval_minutes: 240
+  max_per_day: 6
+  rotation: sequential  # sequential | random
+  templates:
+    - id: ff-1
+      enabled: true
+      text: "成人向けアカウントです。#相互フォロー 歓迎。フォローいただければ気づき次第フォロバします（内容によりお断りする場合があります）。"
+    - id: ff-2
+      enabled: true
+      text: "創作・趣味の記録用です。同ジャンルさん #FF の方はぜひ。"
+
+playwright:
+  headless: false
+  timeout_ms: 45000

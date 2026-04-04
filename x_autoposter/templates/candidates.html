@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}候補 — X Autoposter{% endblock %}
+{% block body %}
+<h1>エンゲージメント候補</h1>
+<p class="muted">無断転載は禁止です。下書きでリライトし、承認してからキューへ。</p>
+<div class="card" style="overflow-x:auto;">
+  <table>
+    <thead>
+      <tr>
+        <th>スコア</th>
+        <th>♥</th>
+        <th>RP</th>
+        <th>本文</th>
+        <th>下書き</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in rows %}
+      <tr>
+        <td>{% if r.score is not none %}{{ "%.1f"|format(r.score) }}{% else %}—{% endif %}</td>
+        <td>{{ r.likes if r.likes is not none else '—' }}</td>
+        <td>{{ r.reposts if r.reposts is not none else '—' }}</td>
+        <td>
+          {% if r.permalink %}<a href="{{ r.permalink }}" target="_blank" rel="noopener">リンク</a><br>{% endif %}
+          {{ r.body_preview[:200] }}{% if r.body_preview|length > 200 %}…{% endif %}
+        </td>
+        <td>
+          <form method="post" action="/api/draft/create?token={{ token }}">
+            <input type="hidden" name="candidate_id" value="{{ r.id }}">
+            <textarea name="body" placeholder="リライト案（原文のまま貼らない）" required></textarea>
+            <button type="submit" class="btn">下書き作成</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
