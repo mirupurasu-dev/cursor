@@ -13,6 +13,7 @@ from pydantic import BaseModel
 
 from x_autoposter.config import load_config
 from x_autoposter.dashboard_auth import ensure_dashboard_token
+from x_autoposter.netutil import format_dashboard_urls, lan_ipv4_addresses
 from x_autoposter.playwright_ops import scan_timeline
 from x_autoposter.scheduler import (
     dry_run_next,
@@ -164,6 +165,29 @@ def login_post(request: Request, token: str = Form(...)) -> Any:
     return r
 
 
+def _quick_url_from_request(request: Request, tok: str) -> str:
+    u = request.url
+    base = f"{u.scheme}://{u.netloc}".rstrip("/")
+    return f"{base}/quick?token={tok}"
+
+
+@app.get("/quick", response_class=HTMLResponse)
+def quick_page(request: Request, token: str | None = Query(None)) -> Any:
+    """Large touch targets: enqueue + common actions (for phone)."""
+    verify_token(request, token)
+    cfg, _, expected = get_app_context()
+    return templates.TemplateResponse(
+        request,
+        "quick.html",
+        {
+            "request": request,
+            "token": expected,
+            "accounts": cfg.accounts,
+            "bookmark_url": _quick_url_from_request(request, expected),
+        },
+    )
+
+
 @app.get("/queue", response_class=HTMLResponse)
 def queue_page(request: Request, token: str | None = Query(None)) -> Any:
     verify_token(request, token)
@@ -242,6 +266,9 @@ def logs_page(
 def settings_page(request: Request, token: str | None = Query(None)) -> Any:
     verify_token(request, token)
     cfg, _, expected = get_app_context()
+    u = request.url
+    port = u.port or cfg.dashboard.port
+    lan_lines = format_dashboard_urls("0.0.0.0", port, expected, paths=["/quick", "/"])
     return templates.TemplateResponse(
         request,
         "settings.html",
@@ -251,6 +278,9 @@ def settings_page(request: Request, token: str | None = Query(None)) -> Any:
             "cfg": cfg,
             "config_path": str(_config_path()),
             "data_dir": str(cfg.resolve_data_dir()),
+            "quick_url_this_device": _quick_url_from_request(request, expected),
+            "lan_ip_list": lan_ipv4_addresses(),
+            "lan_url_examples": lan_lines[:12],
         },
     )
 

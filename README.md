@@ -34,6 +34,13 @@ python3 -m x_autoposter.cli dashboard
 
 表示された URL の `token=` をブラウザで開くか、ログイン画面に貼り付けます。トークンは `data/dashboard_token.txt` に保存されます（`config.yaml` の `dashboard.secret_token` で固定も可）。
 
+### スマホから使う（同じ Wi‑Fi）
+
+1. PC で `x-autoposter dashboard --lan` を実行する（または `config.yaml` で `dashboard.bind_all_interfaces: true`）。
+2. ターミナルに出る **スマホ用 URL**（PC の LAN IP）をスマホのブラウザで開く。
+3. ログイン後、**クイック**（`/quick`）をブックマークまたはホーム画面に追加すると操作しやすいです。
+4. **HTTP + トークン**のため、公共 Wi‑Fi では使わないでください。
+
 ## CLI 例
 
 ```bash

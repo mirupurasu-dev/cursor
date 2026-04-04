@@ -2,7 +2,10 @@
 <html lang="ja">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0f1419">
   <title>{% block title %}X Autoposter{% endblock %}</title>
   <style>
     :root {
@@ -27,15 +30,52 @@
     a { color: var(--accent); text-decoration: none; }
     a:hover { text-decoration: underline; }
     .wrap { max-width: 1100px; margin: 0 auto; padding: 1rem 1.25rem; }
-    nav {
+    nav.nav-desktop {
       display: flex; flex-wrap: wrap; gap: 0.5rem 1rem;
       align-items: center;
       padding: 0.75rem 0;
       border-bottom: 1px solid var(--border);
       margin-bottom: 1.25rem;
     }
-    nav a { font-size: 0.9rem; }
+    nav.nav-desktop a { font-size: 0.9rem; }
     .brand { font-weight: 600; margin-right: auto; }
+    nav.nav-mobile {
+      display: none;
+      position: fixed;
+      left: 0; right: 0; bottom: 0;
+      z-index: 50;
+      justify-content: space-around;
+      align-items: stretch;
+      gap: 0;
+      padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom, 0px));
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      box-shadow: 0 -4px 20px rgba(0,0,0,0.35);
+    }
+    nav.nav-mobile a {
+      flex: 1;
+      text-align: center;
+      font-size: 0.7rem;
+      padding: 0.5rem 0.15rem;
+      color: var(--text);
+      text-decoration: none;
+      border-radius: 8px;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 48px;
+    }
+    nav.nav-mobile a:active { background: rgba(29,155,240,0.15); }
+    nav.nav-mobile .ni { font-size: 1.15rem; line-height: 1.2; margin-bottom: 0.1rem; }
+    @media (max-width: 639px) {
+      body { padding-bottom: calc(56px + env(safe-area-inset-bottom, 0px)); }
+      nav.nav-desktop { display: none !important; }
+      nav.nav-mobile { display: flex !important; }
+      .wrap { padding-bottom: 0.5rem; }
+    }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
@@ -58,10 +98,17 @@
       color: var(--text);
       cursor: pointer;
       font-size: 0.875rem;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      min-height: 44px;
     }
     .btn:hover { border-color: var(--accent); }
     .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
     .btn-danger { border-color: var(--danger); color: var(--danger); }
+    @media (max-width: 639px) {
+      .btn-row { display: flex; flex-direction: column; gap: 0.65rem; }
+      .btn-row .btn, .btn-row button.btn { width: 100%; text-align: center; }
+    }
     input, textarea {
       width: 100%;
       padding: 0.5rem 0.65rem;
@@ -87,9 +134,10 @@
 <body>
   <div class="wrap">
     {% if token is defined and token %}
-    <nav>
+    <nav class="nav-desktop">
       <span class="brand">X Autoposter</span>
       <a href="/?token={{ token }}">ホーム</a>
+      <a href="/quick?token={{ token }}">クイック</a>
       <a href="/queue?token={{ token }}">キュー</a>
       <a href="/calendar?token={{ token }}">カレンダー</a>
       <a href="/candidates?token={{ token }}">候補</a>
@@ -97,6 +145,12 @@
       <a href="/drafts?token={{ token }}">下書き</a>
       <a href="/logs?token={{ token }}">ログ</a>
       <a href="/settings?token={{ token }}">設定</a>
+    </nav>
+    <nav class="nav-mobile" aria-label="モバイルメニュー">
+      <a href="/?token={{ token }}"><span class="ni">⌂</span>ホーム</a>
+      <a href="/quick?token={{ token }}"><span class="ni">＋</span>投稿</a>
+      <a href="/queue?token={{ token }}"><span class="ni">≡</span>キュー</a>
+      <a href="/settings?token={{ token }}"><span class="ni">⚙</span>設定</a>
     </nav>
     {% endif %}
     {% block body %}{% endblock %}

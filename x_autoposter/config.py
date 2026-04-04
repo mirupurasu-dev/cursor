@@ -12,6 +12,8 @@ class DashboardConfig(BaseModel):
     host: str = "127.0.0.1"
     port: int = 8765
     secret_token: str | None = None
+    # If true, bind 0.0.0.0 so phones on the same LAN can open the dashboard (use token + HTTPS reverse proxy for real exposure)
+    bind_all_interfaces: bool = False
 
 
 class EngagementScoreConfig(BaseModel):

@@ -59,7 +59,7 @@ async function postAction(url) {
 
 <div class="card">
   <h2>クイック操作</h2>
-  <p>
+  <p class="btn-row">
     <button type="button" class="btn btn-primary" onclick="postAction('/api/run-once')">今すぐ1件投稿</button>
     <button type="button" class="btn" onclick="postAction('/api/dry-run')">ドライラン</button>
     <button type="button" class="btn" onclick="postAction('/api/timeline-scan')">タイムライン走査</button>
@@ -67,5 +67,6 @@ async function postAction(url) {
     <button type="button" class="btn" onclick="postAction('/api/growth-enqueue?force=1')">成長テンプレ（phase無視）</button>
   </p>
   <p class="muted">「今すぐ投稿」は確認なしで実行します。レート制限は scheduler が適用します。</p>
+  <p><a class="btn" href="/quick?token={{ token }}" style="display:inline-block;margin-top:0.5rem;">スマホ用クイック画面</a></p>
 </div>
 {% endblock %}

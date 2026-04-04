@@ -15,6 +15,8 @@ growth_phase: true
 dashboard:
   host: "127.0.0.1"
   port: 8765
+  # true = bind 0.0.0.0 so phone on same Wi‑Fi can open (or use: x-autoposter dashboard --lan)
+  bind_all_interfaces: false
   # If set, used for ?token= auth. Else auto-generated on first dashboard start.
   # secret_token: "change-me"
 

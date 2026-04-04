@@ -10,6 +10,7 @@ import uvicorn
 
 from x_autoposter.config import EnvSettings, load_config
 from x_autoposter.dashboard_auth import ensure_dashboard_token
+from x_autoposter.netutil import format_dashboard_urls
 from x_autoposter.playwright_ops import open_login, scan_timeline
 from x_autoposter.scheduler import (
     dry_run_next,
@@ -223,21 +224,33 @@ def dry_run(
 def dashboard(
     host: Optional[str] = typer.Option(None, "--host"),
     port: Optional[int] = typer.Option(None, "--port"),
+    lan: bool = typer.Option(
+        False,
+        "--lan",
+        help="Bind 0.0.0.0 so phones on the same Wi‑Fi can connect (still use token).",
+    ),
 ) -> None:
-    """Start local web dashboard (default 127.0.0.1)."""
+    """Start local web dashboard (default 127.0.0.1). Use --lan or dashboard.bind_all_interfaces for phone."""
     cfg = load_config(_cfg_path())
     data = cfg.resolve_data_dir()
     data.mkdir(parents=True, exist_ok=True)
     token = ensure_dashboard_token(cfg, data)
-    h = host or cfg.dashboard.host
+    if host is not None:
+        h = host
+    elif lan or cfg.dashboard.bind_all_interfaces:
+        h = "0.0.0.0"
+    else:
+        h = cfg.dashboard.host
     p = port or cfg.dashboard.port
     if h in ("0.0.0.0", "::"):
         typer.echo(
-            "WARNING: binding to all interfaces; use only on trusted networks.",
+            "WARNING: LAN から届きます。信頼できる Wi‑Fi のみで使い、トークンを共有しないでください。",
             err=True,
         )
-    typer.echo(f"Dashboard token (use ?token=... ): {token}")
-    typer.echo(f"Open http://{h}:{p}/?token={token}")
+    typer.echo(f"トークン（URL の ?token= ）: {token}")
+    typer.echo("開く URL（スマホは同じ Wi‑Fi の PC IP を使う）:")
+    for line in format_dashboard_urls(h, p, token, paths=["/", "/quick"]):
+        typer.echo(f"  {line}")
     os.environ["X_AUTOPOSTER_CONFIG_PATH"] = str(_cfg_path().resolve())
     uvicorn.run(
         "x_autoposter.web:app",
